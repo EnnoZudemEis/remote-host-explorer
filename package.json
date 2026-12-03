@@ -2,7 +2,7 @@
   "name": "remote-hosts-compare-sync",
   "displayName": "Remote Hosts Compare & Sync",
   "description": "%ext.description%",
-  "version": "0.15.0",
+  "version": "0.16.0",
   "publisher": "EnnoZudemEis",
   "author": {
     "name": "EnnoZudemEis",
@@ -53,7 +53,9 @@
     "upload"
   ],
   "main": "./dist/extension.js",
-  "activationEvents": [],
+  "activationEvents": [
+    "onStartupFinished"
+  ],
   "contributes": {
     "viewsContainers": {
       "activitybar": [
@@ -75,6 +77,10 @@
           "name": "%view.compare.name%"
         },
         {
+          "id": "remoteHost.changes",
+          "name": "%view.changes.name%"
+        },
+        {
           "id": "remoteHost.pending",
           "name": "%view.pending.name%"
         }
@@ -88,6 +94,10 @@
       {
         "view": "remoteHost.compare",
         "contents": "%welcome.compare%"
+      },
+      {
+        "view": "remoteHost.changes",
+        "contents": "%welcome.changes%"
       },
       {
         "view": "remoteHost.pending",
@@ -281,6 +291,35 @@
         "category": "Remote Host"
       },
       {
+        "command": "remoteHost.compare.ignore",
+        "title": "%cmd.compare.ignore.title%",
+        "icon": "$(eye-closed)",
+        "category": "Remote Host"
+      },
+      {
+        "command": "remoteHost.changes.upload",
+        "title": "%cmd.changes.upload.title%",
+        "icon": "$(cloud-upload)",
+        "category": "Remote Host"
+      },
+      {
+        "command": "remoteHost.changes.uploadAll",
+        "title": "%cmd.changes.uploadAll.title%",
+        "icon": "$(cloud-upload)",
+        "category": "Remote Host"
+      },
+      {
+        "command": "remoteHost.changes.dismiss",
+        "title": "%cmd.changes.dismiss.title%",
+        "icon": "$(check)",
+        "category": "Remote Host"
+      },
+      {
+        "command": "remoteHost.changes.open",
+        "title": "%cmd.changes.open.title%",
+        "category": "Remote Host"
+      },
+      {
         "command": "remoteHost.pending.uploadFile",
         "title": "%cmd.pending.uploadFile.title%",
         "icon": "$(cloud-upload)",
@@ -378,6 +417,13 @@
           "command": "remoteHost.chmod",
           "when": "false"
         },
+        {
+          "command": "remoteHost.compare.ignore",
+          "when": "false"
+        },
+        { "command": "remoteHost.changes.upload", "when": "false" },
+        { "command": "remoteHost.changes.dismiss", "when": "false" },
+        { "command": "remoteHost.changes.open", "when": "false" },
         {
           "command": "remoteHost.pending.uploadFile",
           "when": "false"
@@ -479,6 +525,16 @@
           "command": "remoteHost.pending.reconcile",
           "when": "view == remoteHost.pending",
           "group": "navigation@1"
+        },
+        {
+          "command": "remoteHost.changes.uploadAll",
+          "when": "view == remoteHost.changes",
+          "group": "navigation@1"
+        },
+        {
+          "command": "remoteHost.pending.reconcile",
+          "when": "view == remoteHost.changes",
+          "group": "navigation@2"
         }
       ],
       "view/item/context": [
@@ -558,6 +614,16 @@
           "group": "2_delete@2"
         },
         {
+          "command": "remoteHost.compare.ignore",
+          "when": "view == remoteHost.compare && viewItem =~ /^(compareFolder|compare-(modified|localOnly|remoteOnly|conflict))$/",
+          "group": "inline@9"
+        },
+        {
+          "command": "remoteHost.compare.ignore",
+          "when": "view == remoteHost.compare && viewItem =~ /^(compareFolder|compare-(modified|localOnly|remoteOnly|conflict))$/",
+          "group": "3_ignore@1"
+        },
+        {
           "command": "remoteHost.uploadItem",
           "when": "view == remoteHost.compare && viewItem =~ /^compare-(modified|localOnly)$/",
           "group": "inline@1"
@@ -611,6 +677,16 @@
           "command": "remoteHost.searchRemote",
           "when": "view == remoteHost.tree && viewItem == dir",
           "group": "3_misc@4"
+        },
+        {
+          "command": "remoteHost.changes.upload",
+          "when": "view == remoteHost.changes && viewItem =~ /^changes(File|Folder)$/",
+          "group": "inline@1"
+        },
+        {
+          "command": "remoteHost.changes.dismiss",
+          "when": "view == remoteHost.changes && viewItem =~ /^changes(File|Folder)$/",
+          "group": "inline@2"
         },
         {
           "command": "remoteHost.pending.uploadFile",

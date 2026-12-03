@@ -43,8 +43,15 @@
   "cmd.pending.uploadAll.title": "Alle auf diesen Server hochladen",
   "cmd.pending.reconcile.title": "Mit Server abgleichen",
   "cmd.pending.dismiss.title": "Als erledigt markieren (ohne Hochladen)",
+  "cmd.compare.ignore.title": "Künftig ignorieren (zur Ausschlussliste hinzufügen)",
   "cmd.pending.open.title": "Mit Server-Version vergleichen",
   "cmd.uploadSelection.title": "Ausgewählte Dateien hochladen",
+  "view.changes.name": "Lokale Änderungen",
+  "welcome.changes": "Noch keine lokalen Änderungen erfasst.\n[Mit Server abgleichen](command:remoteHost.pending.reconcile)",
+  "cmd.changes.upload.title": "Auf Server hochladen...",
+  "cmd.changes.uploadAll.title": "Alle lokalen Änderungen hochladen...",
+  "cmd.changes.dismiss.title": "Als erledigt markieren (ohne Hochladen)",
+  "cmd.changes.open.title": "Mit Server-Version vergleichen",
   "view.pending.name": "Ausstehende Uploads",
   "welcome.pending": "Noch kein Server eingerichtet.\n[Server hinzufügen](command:remoteHost.addServer)"
 }

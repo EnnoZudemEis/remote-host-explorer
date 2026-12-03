@@ -88,3 +88,15 @@ test('listUnder returns the entries of a folder at any depth', () => {
   assert.deepEqual(s.listUnder('Live', 'src'), ['src/a.ts', 'src/x/b.ts']);
   assert.deepEqual(s.listUnder('Live', 'src/'), ['src/a.ts', 'src/x/b.ts']);
 });
+
+test('listAll merges the servers per file and countFiles counts a file once', () => {
+  const st = new PendingState();
+  st.markChanged('A', 'x/a.txt');
+  st.markChanged('B', 'x/a.txt');
+  st.markChanged('B', 'b.txt');
+  const all = st.listAll();
+  assert.deepEqual([...all.keys()], ['b.txt', 'x/a.txt']);
+  assert.deepEqual(all.get('x/a.txt'), ['A', 'B']);
+  assert.equal(st.countFiles(), 2);
+  assert.equal(st.total(), 3);
+});

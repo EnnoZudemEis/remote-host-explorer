@@ -10,8 +10,11 @@ export async function createClient(
   verifyHostKey?: HostKeyVerifier,
   jumpPassword?: string,
 ): Promise<RemoteClient> {
+  const keepAliveMs = Math.max(0, cfg.keepAliveSeconds ?? 30) * 1000;
   const client = new ResilientClient(() =>
     cfg.protocol === 'sftp' ? new SftpRemoteClient(cfg, password, verifyHostKey, jumpPassword) : new FtpRemoteClient(cfg, password),
+    500,
+    keepAliveMs,
   );
   await client.connect();
   return client;

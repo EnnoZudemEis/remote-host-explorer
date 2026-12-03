@@ -8,7 +8,7 @@ import { expandHome } from './connection/sftpClient';
 import { RemoteClient, RemoteEntry, ServerConfig } from './connection/types';
 import { RemoteNode, RemoteTreeProvider } from './views/remoteTree';
 import { TransferTracker, TransferSnapshot, fmtBytes, fmtDuration } from './progress';
-import { fmtSize, CompareLayout, CompareNode, CompareTreeProvider, collectDiffItems, FileNode, ServerLabels, STATUS_ORDER, statusNames, summaryText } from './views/compareTree';
+import { fmtSize, CompareLayout, CompareNode, CompareTreeProvider, collectDiffItems, FileNode, FolderNode, ServerLabels, STATUS_ORDER, statusNames, summaryText } from './views/compareTree';
 import { DiffDecorationProvider } from './views/diffDecorations';
 import { compareTrees, DiffItem, DiffStatus, isDifference, Side } from './compare/compare';
 import { log, initLog, showLog } from './log';
@@ -20,11 +20,13 @@ import { isTargetNewer, selectBySource, selectForDelete, TransferSource } from '
 import { backupPath, formatStamp, mapToRemote, safeLocalPath } from './connection/paths';
 import { checkHostKey, HostKeyVerifier } from './connection/hostKey';
 import { makeExcluder } from './compare/glob';
+import { addExclude, excludePatternFor, removeExclude } from './config/exclude';
 import { RemoteFileSystem, REMOTE_FS_SCHEME, remoteFsUri } from './fs/remoteFs';
 import { openServerForm } from './views/serverForm';
 import { applyHunk, computeHunks, splitLines } from './compare/hunks';
 import { PendingData, PendingState } from './pending/pendingState';
 import { PendingFileNode, PendingFolderNode, PendingNode, PendingServerNode, PendingTreeProvider } from './views/pendingTree';
+import { ChangesFileNode, ChangesFolderNode, ChangesNode, ChangesTreeProvider } from './views/changesTree';
 import { createHash } from 'crypto';
 import { AsyncLocalStorage } from 'async_hooks';
 
@@ -378,8 +380,15 @@ export function activate(ctx: vscode.ExtensionContext) {
   let pendingTree: PendingTreeProvider | undefined;
   let pendingView: vscode.TreeView<PendingNode> | undefined;
   let pendingSaveTimer: NodeJS.Timeout | undefined;
+  let changesTree: ChangesTreeProvider | undefined;
+  let changesView: vscode.TreeView<ChangesNode> | undefined;
   const pendingChanged = () => {
     pendingTree?.refresh();
+    changesTree?.refresh();
+    if (changesView) {
+      const files = pendingState.countFiles();
+      changesView.badge = files ? { value: files, tooltip: t('{0} local change(s)', files) } : undefined;
+    }
     if (pendingView) {
       const total = pendingState.total();
       pendingView.badge = total ? { value: total, tooltip: t('{0} to upload', total) } : undefined;
@@ -1036,6 +1045,13 @@ export function activate(ctx: vscode.ExtensionContext) {
   });
   ctx.subscriptions.push(pendingView);
 
+  // ---- Local changes view: every changed file over all servers, works without a connection ----
+  changesTree = new ChangesTreeProvider(() => pendingState, workspaceRoot);
+  changesView = vscode.window.createTreeView('remoteHost.changes', {
+    treeDataProvider: changesTree, showCollapseAll: true, canSelectMany: true,
+  });
+  ctx.subscriptions.push(changesView);
+
   // Every change on disk counts (own editor, other programs, AI tools); events are batched.
   const changedFiles = new Set<string>();
   let changeTimer: NodeJS.Timeout | undefined;
@@ -1138,6 +1154,68 @@ export function activate(ctx: vscode.ExtensionContext) {
       (es) => es.some((e) => e.name === path.posix.basename(remote)), () => false) : false;
     if (exists) await openDiff(node.local, remoteFsUri(node.server.name, remote), `${path.basename(node.local.fsPath)} (local) ↔ ${node.server.name} (remote)`);
     else await vscode.window.showTextDocument(node.local, { preview: true }); // new file: not on the server yet
+  });
+
+  /** Files below the selected nodes of the "Local Changes" view. */
+  const selectedChanges = (node?: ChangesNode, nodes?: ChangesNode[]) => {
+    const rels = new Set<string>();
+    let hasFolder = false;
+    for (const n of nodes?.length ? nodes : node ? [node] : []) {
+      if (n instanceof ChangesFileNode) rels.add(n.rel);
+      else if (n instanceof ChangesFolderNode) { hasFolder = true; for (const f of n.files()) rels.add(f.rel); }
+    }
+    return { rels: [...rels], hasFolder };
+  };
+
+  /** Uploads local changes. Only the servers a file is still pending for are used; with several, the user picks. */
+  const uploadChanges = async (rels: string[], confirm: boolean) => {
+    const all = pendingState.listAll();
+    const involved = [...new Set(rels.flatMap((r) => all.get(r) ?? []))].filter((n) => servers.some((sv) => sv.name === n));
+    if (!involved.length) return vscode.window.showInformationMessage(t('Nothing to upload.'));
+    let names = involved;
+    if (involved.length > 1) {
+      const picked = await vscode.window.showQuickPick(
+        involved.map((label) => ({ label, picked: true })), { canPickMany: true, placeHolder: t('Upload to which server(s)?') });
+      if (!picked?.length) return;
+      names = picked.map((p) => p.label);
+    }
+    const perServer = names.map((name) => ({ server: servers.find((sv) => sv.name === name)!, rels: rels.filter((r) => all.get(r)?.includes(name)) }));
+    if (confirm) {
+      const upload = t('Upload');
+      const count = new Set(perServer.flatMap((p) => p.rels)).size;
+      if ((await vscode.window.showWarningMessage(
+        t('Upload {0} file(s) to {1}?', count, names.join(', ')), { modal: true }, upload)) !== upload) return;
+    }
+    for (const p of perServer) await uploadPending(p.server, p.rels);
+  };
+
+  reg('remoteHost.changes.upload', async (node?: ChangesNode, nodes?: ChangesNode[]) => {
+    const { rels, hasFolder } = selectedChanges(node, nodes);
+    if (rels.length) await uploadChanges(rels, hasFolder);
+  });
+
+  reg('remoteHost.changes.uploadAll', async () => {
+    const rels = [...pendingState.listAll().keys()];
+    if (!rels.length) return vscode.window.showInformationMessage(t('Nothing to upload.'));
+    await uploadChanges(rels, true);
+  });
+
+  reg('remoteHost.changes.dismiss', (node?: ChangesNode, nodes?: ChangesNode[]) => {
+    const all = pendingState.listAll();
+    for (const rel of selectedChanges(node, nodes).rels) for (const name of all.get(rel) ?? []) pendingState.dismiss(name, rel);
+    pendingChanged();
+  });
+
+  reg('remoteHost.changes.open', async (node?: ChangesFileNode) => {
+    if (!node) return;
+    let name = node.servers[0];
+    if (node.servers.length > 1) {
+      const pick = await vscode.window.showQuickPick(node.servers, { placeHolder: t('Compare with Server') });
+      if (!pick) return;
+      name = pick;
+    }
+    const server = servers.find((sv) => sv.name === name);
+    if (server) await vscode.commands.executeCommand('remoteHost.pending.open', { server, local: node.local });
   });
 
   /** Replaces the lists by a real comparison with the server(s): finds older differences and outside changes. */
@@ -1247,6 +1325,58 @@ export function activate(ctx: vscode.ExtensionContext) {
     });
     compareTree.removeItem(n.item.relPath);
     refreshCompareView();
+  });
+
+  /** Adds the selected files/folders of the comparison to the exclude list of the config (one server or all). */
+  reg('remoteHost.compare.ignore', async (arg?: CompareNode, sel?: CompareNode[]) => {
+    if (serverCompare || !current) return vscode.window.showWarningMessage(t('Ignoring is only possible when comparing local ↔ server.'));
+    const nodes = (sel?.length ? sel : arg ? [arg] : []).filter((n): n is FileNode | FolderNode => n instanceof FileNode || n instanceof FolderNode);
+    if (!nodes.length) return;
+    // Patterns are relative to the server's remote root; the compared folder may be a sub folder of it.
+    const base = path.posix.relative(current.remotePath, compareRemoteRoot);
+    const entries = nodes.map((n) => {
+      // Merged folder nodes ("a/b/c") carry the first folder in relPath: rebuild the full path from the label.
+      const rel = n instanceof FileNode ? n.item.relPath : [...n.relPath.split('/').slice(0, -1), String(n.label)].join('/');
+      return { rel, isDir: n instanceof FolderNode, pattern: excludePatternFor(path.posix.join(base, rel), n instanceof FolderNode) };
+    });
+    const skipped = entries.filter((e) => !e.pattern);
+    const patterns = entries.flatMap((e) => (e.pattern ? [e.pattern] : []));
+    if (skipped.length) vscode.window.showWarningMessage(t('Cannot be ignored (name contains , * or ?): {0}', skipped.map((e) => e.rel).join(', ')));
+    if (!patterns.length) return;
+    let targets = [current.name];
+    if (servers.length > 1) {
+      const only = t('Only {0}', current.name);
+      const all = t('All servers');
+      const pick = await vscode.window.showQuickPick([only, all], { placeHolder: t('Ignore {0} in the future for which server(s)?', patterns.join(', ')) });
+      if (!pick) return;
+      if (pick === all) targets = servers.map((sv) => sv.name);
+    }
+    // Edit the raw config, not the expanded ${env:...} copies in `servers`.
+    const raw = await loadServers();
+    const added: { server: string; pattern: string }[] = [];
+    for (const sv of raw) {
+      if (!targets.includes(sv.name)) continue;
+      for (const pattern of patterns) {
+        const next = addExclude(sv.exclude, pattern);
+        if (next.length !== (sv.exclude ?? []).length) { sv.exclude = next; added.push({ server: sv.name, pattern }); }
+      }
+    }
+    if (!added.length) return vscode.window.showInformationMessage(t('Already in the ignore list.'));
+    await saveServers(raw);
+    log(`Ignore list extended: ${added.map((a) => `${a.server}: ${a.pattern}`).join('; ')}`);
+    // Drop them from the shown comparison right away (the config watcher reloads the servers).
+    const gone = compareTree.items.filter((i) => entries.some((e) => i.relPath === e.rel || (e.isDir && i.relPath.startsWith(`${e.rel}/`)))).map((i) => i.relPath);
+    compareTree.removeItems(gone);
+    refreshCompareView();
+    const undo = t('Undo');
+    const answer = await vscode.window.showInformationMessage(
+      t('Added to the ignore list of {0}: {1}', [...new Set(added.map((a) => a.server))].join(', '), [...new Set(added.map((a) => a.pattern))].join(', ')), undo);
+    if (answer === undo) {
+      const again = await loadServers();
+      for (const sv of again) for (const a of added) if (a.server === sv.name) sv.exclude = removeExclude(sv.exclude, a.pattern);
+      await saveServers(again);
+      vscode.window.showInformationMessage(t('Ignore list restored. Compare again to see the entries.'));
+    }
   });
 
   reg('remoteHost.downloadItem', async (n: FileNode) => {
@@ -1574,7 +1704,48 @@ export function activate(ctx: vscode.ExtensionContext) {
     w.onDidChange(reload); w.onDidCreate(reload); w.onDidDelete(reload);
     ctx.subscriptions.push(w);
   }
-  void reload();
+  // ---- Catch up on changes made while the extension was not running ----
+  const LAST_ACTIVE = 'lastActiveAt';
+  const stampActive = () => void ctx.workspaceState.update(LAST_ACTIVE, Date.now());
+  const catchUp = async () => {
+    const root = workspaceRoot();
+    const since = ctx.workspaceState.get<number>(LAST_ACTIVE);
+    stampActive();
+    if (!root || !servers.length) return;
+    if (since === undefined) {
+      // First start with this feature: there is no baseline, only a comparison with the server finds older changes.
+      if (servers.some((sv) => !pendingState.isReconciled(sv.name))) {
+        const compare = t('Compare with Server');
+        void vscode.window.showInformationMessage(
+          t('Compare with the server to find changes made while the extension was not running.'), compare).then((a) => {
+          if (a === compare) void vscode.commands.executeCommand('remoteHost.pending.reconcile');
+        });
+      }
+      return;
+    }
+    const threshold = since - 60000; // margin for a crash between two time stamps
+    const candidates = new Set<string>();
+    const walk = async (dir: string, server: ServerConfig): Promise<void> => {
+      let entries: import('fs').Dirent[];
+      try { entries = await fsp.readdir(dir, { withFileTypes: true }); } catch { return; }
+      for (const e of entries) {
+        const full = path.join(dir, e.name);
+        const rel = pendingKey(full);
+        if (!rel || PENDING_IGNORE.test(rel)) continue;
+        const remote = toRemote(full, server);
+        if (!remote || isExcluded(remote, server)) continue;
+        if (e.isDirectory()) await walk(full, server);
+        else if (e.isFile() && (await fsp.stat(full).then((st) => st.mtimeMs, () => 0)) > threshold) candidates.add(full);
+      }
+    };
+    for (const sv of servers) await walk(path.join(root, sv.localPath), sv);
+    for (const f of candidates) await trackChange(f).catch((e) => log(`Catch-up failed for ${f}: ${(e as Error).message}`));
+    log(`Catch-up: ${candidates.size} file(s) changed since ${new Date(since).toISOString()}`);
+    if (candidates.size) vscode.window.setStatusBarMessage(t('{0} file(s) changed while the extension was not running.', candidates.size), 8000);
+  };
+  const activeTimer = setInterval(stampActive, 30000);
+  ctx.subscriptions.push({ dispose: () => { clearInterval(activeTimer); stampActive(); } });
+  void reload().then(catchUp);
 }
 
 export function deactivate() {}

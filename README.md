@@ -69,6 +69,7 @@ All options of `.vscode/remote-hosts.json` (also available in the **Manage Serve
 | `remotePath` | string | – | Server folder the local folder maps to, e.g. `/var/www/html`. |
 | `exclude` | string[] | none | Patterns that are ignored (one entry per pattern, or several separated by commas). `.git` and `*.log` match names at any depth. Patterns with a slash like `cache/**` or `/uploads` match the path from the compared root. |
 | `useGitignore` | boolean | `false` | Also exclude everything from the `.gitignore` in the local folder (negations with `!` are not supported). |
+| `keepAliveSeconds` | integer | `30` | Seconds between keep-alive pings on an idle connection, so it stays open between uploads. `0` turns it off. |
 | `uploadOnSave` | boolean | `false` | Upload a file to this server whenever you save it. Works for every server that has it enabled. |
 | `backupBeforeOverwrite` | boolean | `false` | Copy files that are overwritten or deleted by a transfer to `.vscode/remote-host-backup/<server>/<timestamp>/` first. Add that folder to your `.gitignore`. |
 | `ignoreLineEndings` | boolean | `false` | Treat files that differ only in line endings (CRLF vs LF) as equal when comparing (text files up to 5 MB). |
@@ -118,6 +119,14 @@ The extension first connects to the jump host and tunnels the connection to `hos
 - **Cancelled comparison:** if you cancel a comparison, the result is marked incomplete.
 
 How files are compared: different size means changed. Same size and a modification time within a tolerance (2 s for SFTP, 2 min for FTP) means equal. Same size and a different time: the content is compared. SFTP uploads and all downloads keep the modification time, so repeated comparisons stay fast.
+
+## Local changes
+
+The **Local Changes** view lists every locally changed file over all servers, independent of any connection (a file pending for several servers shows their names). Upload from there (you choose the servers if a file is pending for several), compare a file with the server version or mark it as done. The extension starts with VS Code and, on start, picks up files that changed while it was not running.
+
+## Ignore in the comparison view
+
+Right-click a file or folder in the comparison view (or use the *Ignore in Future* button) to add it to `exclude` in `.vscode/remote-hosts.json`. With several servers you choose between this server and all servers.
 
 ## Pending uploads
 

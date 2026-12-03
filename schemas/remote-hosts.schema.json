@@ -97,6 +97,12 @@
           "type": "boolean",
           "description": "FTPS only: accept self-signed or invalid certificates. Insecure, only for servers you trust."
         },
+        "keepAliveSeconds": {
+          "type": "integer",
+          "minimum": 0,
+          "default": 30,
+          "description": "Seconds between keep-alive pings on an idle connection, so it stays open between uploads. 0 turns the keep-alive off."
+        },
         "timeOffsetMinutes": {
           "type": "integer",
           "description": "FTP servers without timezone info: minutes added to remote timestamps."

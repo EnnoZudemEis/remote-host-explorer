@@ -96,6 +96,23 @@ export class PendingState {
     return this.list(server).filter((rel) => rel.startsWith(prefix));
   }
 
+  /** Every pending file over all servers: workspace relative path -> names of the servers it still has to go to. */
+  listAll(): Map<string, string[]> {
+    const out = new Map<string, string[]>();
+    for (const [name, sp] of Object.entries(this.data)) {
+      for (const rel of Object.keys(sp.pending)) {
+        const list = out.get(rel);
+        if (list) list.push(name); else out.set(rel, [name]);
+      }
+    }
+    return new Map([...out.entries()].sort((a, b) => a[0].localeCompare(b[0])));
+  }
+
+  /** Number of different files pending on at least one server. */
+  countFiles(): number {
+    return this.listAll().size;
+  }
+
   count(server: string): number {
     return Object.keys(this.data[server]?.pending ?? {}).length;
   }

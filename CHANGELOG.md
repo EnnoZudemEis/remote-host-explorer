@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.16.0
+- New: **keep-alive**. An idle connection is pinged every 30 seconds (FTP/FTPS: `NOOP`), so it stays open between uploads instead of being closed by the server. If the connection died anyway, it is re-established in the background. Per server with `keepAliveSeconds` (also in the server form), `0` turns it off.
+- New: **Local Changes** view. Lists every locally changed file over all servers (with the servers it still has to go to), independent of a connection. Upload (you pick the servers if a file is pending for several), compare with the server version or mark as done, for single files, folders or everything.
+- Fix: changes made before the Pending Uploads view was first opened were missing. The extension now starts with VS Code (`onStartupFinished`) and, on start, picks up files changed while it was not running. On the very first start after the update there is no baseline, so you are offered *Compare with Server* once.
+- New: **Ignore in Future** in the comparison view (button and context menu on files and folders). Adds the path to `exclude` of the server in `.vscode/remote-hosts.json`; with several servers you choose between this server and all servers. The notification has an *Undo* button.
+
 ## 0.15.0
 - New: the Pending Uploads view shows a folder tree instead of a flat list. Folders show the number of files and have the same buttons as files: upload (with confirmation) or mark as done, for every file below them.
 - Fix: the Pending Uploads view now applies the exclude patterns to entries that were already listed. After you change the exclude patterns or the `.gitignore` (and when VS Code starts), excluded files disappear from the list.

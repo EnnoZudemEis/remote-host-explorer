@@ -114,6 +114,7 @@ function html(): string {
   <label>Exclude <small>One pattern per line or separated by commas: <code>.git</code>, <code>*.log</code>, <code>cache/**</code></small><textarea id="exclude" rows="4"></textarea></label>
   <div class="row">
     <div><label>Time offset (minutes) <small>FTP servers without timezone info</small><input type="number" id="timeOffsetMinutes" value="0"></label></div>
+    <div><label>Keep-alive (seconds) <small>0 = off</small><input type="number" id="keepAliveSeconds" min="0" placeholder="30"></label></div>
   </div>
   <label class="check"><input type="checkbox" id="uploadOnSave"> Upload on save</label>
   <label class="check"><input type="checkbox" id="useGitignore"> Also exclude everything from the <code>.gitignore</code> in the local folder</label>
@@ -160,6 +161,7 @@ function html(): string {
     $('password').value = ''; $('privateKeyPath').value = s.privateKeyPath || '';
     $('localPath').value = s.localPath; $('remotePath').value = s.remotePath;
     $('exclude').value = (s.exclude || []).join('\\n');
+    $('keepAliveSeconds').value = s.keepAliveSeconds === undefined ? '' : s.keepAliveSeconds;
     $('timeOffsetMinutes').value = s.timeOffsetMinutes || 0; $('uploadOnSave').checked = !!s.uploadOnSave;
     $('allowSelfSigned').checked = !!s.allowSelfSigned;
     $('useGitignore').checked = !!s.useGitignore; $('useAgent').checked = !!s.useAgent; $('backupBeforeOverwrite').checked = !!s.backupBeforeOverwrite;
@@ -201,6 +203,7 @@ function html(): string {
       if ($('jumpUseAgent').checked) server.jumpHost.useAgent = true;
     }
     if ($('privateKeyPath').value.trim()) server.privateKeyPath = $('privateKeyPath').value.trim();
+    if ($('keepAliveSeconds').value !== '') server.keepAliveSeconds = Math.max(0, Number($('keepAliveSeconds').value));
     if (Number($('timeOffsetMinutes').value)) server.timeOffsetMinutes = Number($('timeOffsetMinutes').value);
     vscode.postMessage({ type: 'save', originalName: selected, server, password: $('password').value });
   };

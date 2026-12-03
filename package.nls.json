@@ -43,8 +43,15 @@
   "cmd.pending.uploadAll.title": "Upload All to This Server",
   "cmd.pending.reconcile.title": "Compare with Server",
   "cmd.pending.dismiss.title": "Mark as Done (Without Uploading)",
+  "cmd.compare.ignore.title": "Ignore in Future (Add to Exclude List)",
   "cmd.pending.open.title": "Compare with Server Version",
   "cmd.uploadSelection.title": "Upload Selected Files",
+  "view.changes.name": "Local Changes",
+  "welcome.changes": "No local changes tracked yet.\n[Compare with Server](command:remoteHost.pending.reconcile)",
+  "cmd.changes.upload.title": "Upload to Server...",
+  "cmd.changes.uploadAll.title": "Upload All Local Changes...",
+  "cmd.changes.dismiss.title": "Mark as Done (Without Uploading)",
+  "cmd.changes.open.title": "Compare with Server Version",
   "view.pending.name": "Pending Uploads",
   "welcome.pending": "No server configured yet.\n[Add Server](command:remoteHost.addServer)"
 }

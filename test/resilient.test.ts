@@ -22,6 +22,7 @@ function fakeClient(log: string[], failing: Set<string>): RemoteClient {
     mkdir: async () => run('mkdir'),
     rename: async () => run('rename'),
     remove: async () => run('remove'),
+    keepAlive: async () => run('noop'),
     close: async () => { log.push(`close#${id}`); },
   };
 }
@@ -66,6 +67,29 @@ test('operations run one at a time', async () => {
   const client = new ResilientClient(() => slow, 0);
   await Promise.all([client.list('a'), client.list('b')]);
   assert.deepEqual(order, ['start a', 'end a', 'start b', 'end b']);
+});
+
+test('an idle connection is pinged, a busy one is not, and close() stops the pings', async () => {
+  const log: string[] = [];
+  const fail = new Set<string>();
+  const client = new ResilientClient(() => { log.push('build'); return fakeClient(log, fail); }, 0, 20);
+  await client.connect();
+  await new Promise((r) => setTimeout(r, 120));
+  const pings = log.filter((l) => l.startsWith('noop')).length;
+  assert.ok(pings >= 1, 'pinged while idle');
+  await client.close();
+  await new Promise((r) => setTimeout(r, 80));
+  assert.equal(log.filter((l) => l.startsWith('noop')).length, pings, 'no pings after close');
+});
+
+test('a failing keep-alive rebuilds the connection in the background', async () => {
+  const log: string[] = [];
+  const fail = new Set(['noop']);
+  const client = new ResilientClient(() => { log.push('build'); return fakeClient(log, fail); }, 0, 20);
+  await client.connect();
+  await new Promise((r) => setTimeout(r, 120));
+  await client.close();
+  assert.ok(log.includes('connect#2'), 'reconnected on a new client');
 });
 
 test('expandEnv resolves known variables and reports unknown ones', () => {

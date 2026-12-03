@@ -38,6 +38,8 @@ export interface ServerConfig {
   allowSelfSigned?: boolean;
   /** Offset in minutes added to remote timestamps (FTP without timezone). */
   timeOffsetMinutes?: number;
+  /** Seconds between keep-alive pings on an idle connection. Default 30, 0 turns the keep-alive off. */
+  keepAliveSeconds?: number;
 }
 
 export interface RemoteEntry {
@@ -75,5 +77,7 @@ export interface RemoteClient {
   mkdir(path: string): Promise<void>;
   rename(from: string, to: string): Promise<void>;
   remove(path: string, isDirectory: boolean): Promise<void>;
+  /** Cheap command that keeps an idle connection open (FTP: NOOP). Throws if the connection is dead. */
+  keepAlive(): Promise<void>;
   close(): Promise<void>;
 }

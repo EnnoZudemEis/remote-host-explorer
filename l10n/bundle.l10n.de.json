@@ -164,5 +164,18 @@
   "Nothing to upload to {0}.": "Nichts zum Hochladen auf {0}.",
   "Upload": "Hochladen",
   "Upload {0} file(s) to {1}?": "{0} Datei(en) auf {1} hochladen?",
-  "Comparing with the server": "Vergleiche mit dem Server"
+  "Comparing with the server": "Vergleiche mit dem Server",
+  "Ignoring is only possible when comparing local ↔ server.": "Ignorieren ist nur beim Vergleich lokal ↔ Server möglich.",
+  "Cannot be ignored (name contains , * or ?): {0}": "Kann nicht ignoriert werden (Name enthält , * oder ?): {0}",
+  "All servers": "Alle Server",
+  "Ignore {0} in the future for which server(s)?": "{0} künftig für welche(n) Server ignorieren?",
+  "Already in the ignore list.": "Steht bereits in der Ignorierliste.",
+  "Added to the ignore list of {0}: {1}": "Zur Ignorierliste von {0} hinzugefügt: {1}",
+  "Undo": "Rückgängig",
+  "Ignore list restored. Compare again to see the entries.": "Ignorierliste wiederhergestellt. Erneut vergleichen, um die Einträge zu sehen.",
+  "Upload to which server(s)?": "Auf welche(n) Server hochladen?",
+  "Nothing to upload.": "Nichts hochzuladen.",
+  "Compare with the server to find changes made while the extension was not running.": "Mit dem Server abgleichen, um Änderungen zu finden, die gemacht wurden, während die Erweiterung nicht lief.",
+  "{0} file(s) changed while the extension was not running.": "{0} Datei(en) wurden geändert, während die Erweiterung nicht lief.",
+  "{0} local change(s)": "{0} lokale Änderung(en)"
 }

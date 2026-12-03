@@ -195,6 +195,11 @@ export class SftpRemoteClient implements RemoteClient {
     else await this.client.delete(path);
   }
 
+  async keepAlive(): Promise<void> {
+    // ssh2 sends its own keepalive packets (keepaliveInterval); a cheap request detects a dead connection.
+    await this.client.realPath('.');
+  }
+
   async close(): Promise<void> {
     try { await this.client.end(); } finally { this.closeJump(); }
   }

@@ -113,6 +113,10 @@ export class FtpRemoteClient implements RemoteClient {
     else await this.client.remove(path);
   }
 
+  async keepAlive(): Promise<void> {
+    await this.client.send('NOOP');
+  }
+
   async close(): Promise<void> {
     this.client.close();
   }
